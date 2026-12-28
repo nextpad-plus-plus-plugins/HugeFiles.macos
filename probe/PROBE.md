@@ -1,7 +1,7 @@
 # HfProbe — in-app test package for HugeFiles.macos
 
 Offline engine tests already green: `cmake --build build-rel --target
-hf_test && ./build-rel/hf_test test/fixtures` → **59 checks, 0 failures**
+hf_test && ./build-rel/hf_test test/fixtures` → **62 checks, 0 failures**
 (all 19 upstream TextChunker/JsonChunker boundary cases mirrored verbatim
 against byte-identical upstream testfiles, readChunk bracket semantics,
 JSON-error fallback, find/replace search/replace/overwrite, UTF-8 preview
@@ -38,7 +38,8 @@ buffer) and closes both at cleanup via SCI_SETSAVEPOINT + IDM_FILE_CLOSE
 - last chunk: finished, contiguous chunks, full coverage, exact tail (4)
 - panel: hidden → visible → hidden (3)
 - JSON: openPath, extension routing, ≥2 chunks, fresh buffer,
-  bracket-wrapped last + first chunk (6, includes finished-gate)
+  bracket-wrapped first chunk + last chunk (last chunk keeps the
+  document's own tail whitespace before its closing bracket) (6)
 - find/replace: window + fields, "Found 1 results", replace fields,
   byte-exact output file (5)
 - chunks-to-folder: files written, one per chunk, concatenation ==

@@ -117,8 +117,13 @@ static std::string readFileRaw(const char *path) {
 
 // find the HugeFiles submenu under Plugins
 static NSMenu *findHugeFilesMenu(void) {
+    // On this host the menu-bar ITEM's title is empty; the attached
+    // NSMenu's title carries "Plugins" (proven probe pattern).
     for (NSMenuItem *top in [NSApp mainMenu].itemArray) {
-        if (![top.title isEqualToString:@"Plugins"] || !top.submenu) continue;
+        if (!top.submenu) continue;
+        if (!([top.submenu.title isEqualToString:@"Plugins"] ||
+              [top.title isEqualToString:@"Plugins"]))
+            continue;
         for (NSMenuItem *item in top.submenu.itemArray) {
             if ([item.title isEqualToString:@"HugeFiles"] && item.submenu)
                 return item.submenu;
@@ -366,9 +371,14 @@ static void step(void) {
                 check(g_chunkBuffer2 != g_chunkBuffer,
                       "json chunks use a fresh buffer");
                 std::string text = sciText();
+                while (!text.empty() &&
+                       (text.back() == '\n' || text.back() == '\r' ||
+                        text.back() == ' ' || text.back() == '\t'))
+                    text.pop_back();
                 check(!text.empty() && text.front() == '[' &&
                           text.back() == ']',
-                      "last json chunk bracket-wrapped (valid JSON window)");
+                      "last json chunk bracket-wrapped (valid JSON window, "
+                      "tail whitespace is the document's own)");
                 hfCommand(4);  // First chunk
                 std::string first = sciText();
                 check(!first.empty() && first.front() == '[' &&

@@ -197,6 +197,25 @@ int main(int argc, char **argv) {
         bool threw = false;
         try { jc.readChunk(99); } catch (const std::out_of_range &) { threw = true; }
         CHECK(threw, "json readChunk out of range throws");
+
+        // regression (probe finding): a file with a trailing newline after
+        // the closing bracket keeps that tail in the LAST chunk — no
+        // close-bracket is appended, so the text ends with the document's
+        // own whitespace (upstream parity: final chunk end = file length)
+        std::string tailPath = g_dir + "/tail_tmp.json";
+        writeFile(tailPath, "[\n  1,\n  2,\n  3,\n  4,\n  5\n]\n");
+        JsonChunker jtail(6, 10);  // chunkSize 8 -> several chunks
+        jtail.openFile(tailPath, err);
+        jtail.addAllChunks();
+        CHECK(jtail.chunks.size() >= 2, "tail fixture multi-chunk");
+        std::string tailChunk = jtail.readChunk((int)jtail.chunks.size() - 1);
+        CHECK(tailChunk.size() >= 2 && tailChunk.front() == '[' &&
+                  tailChunk.back() == '\n' &&
+                  tailChunk[tailChunk.size() - 2] == ']',
+              "last chunk keeps document tail incl. trailing newline");
+        CHECK(jtail.chunks.back().end == (int64_t)jtail.fileLength(),
+              "last chunk end == file length");
+        unlink(tailPath.c_str());
     }
     {
         // TextChunker readChunk lazily extends; bytes match file windows
