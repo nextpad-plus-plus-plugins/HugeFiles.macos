@@ -27,7 +27,7 @@ performClick). Creates two tabs of its own (text chunk buffer + JSON chunk
 buffer) and closes both at cleanup via SCI_SETSAVEPOINT + IDM_FILE_CLOSE
 (41003). The keeper tab is never touched.
 
-## Expected PASS list (29)
+## Expected PASS list — validated 2026-12-28, ALL PASS (38 pass, 0 fail)
 
 - dylib handle + 6 test hooks resolved + clean start state (3)
 - menu: submenu present, 11 named items, 3 separators (3)
