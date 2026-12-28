@@ -37,3 +37,10 @@ add_executable(hf_test EXCLUDE_FROM_ALL
     src/HfFindReplace.cpp
     src/HfSettings.cpp)
 target_include_directories(hf_test PRIVATE src)
+
+# In-app probe (built on demand, installed only by the orchestrator)
+add_library(HfProbe SHARED EXCLUDE_FROM_ALL probe/HfProbe.mm)
+target_include_directories(HfProbe PRIVATE ${NPP_PLUGIN_INCLUDE} ${SCINTILLA_INCLUDE} src)
+target_link_libraries(HfProbe PRIVATE "-framework Cocoa")
+target_compile_options(HfProbe PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+set_target_properties(HfProbe PROPERTIES PREFIX "" SUFFIX ".dylib")

@@ -247,10 +247,14 @@ static std::string iniPath(void) {
 
     void *cur = (void *)[self sendNpp:NPPM_GETCURRENTBUFFERID w:0 l:0];
     if (![self bufferStillOpen:self.chunkBufferID]) {
-        // no chunk buffer yet (or it was closed) — make a new one
+        // no chunk buffer yet (or it was closed) — make a new one.
+        // NPPM_MENUCOMMAND can complete asynchronously on this host, so
+        // wait (bounded) for the new buffer to become current before
+        // binding and writing.
+        void *before = cur;
         [self sendNpp:NPPM_MENUCOMMAND w:0 l:IDM_FILE_NEW];
-        self.chunkBufferID =
-            (void *)[self sendNpp:NPPM_GETCURRENTBUFFERID w:0 l:0];
+        [self bindFreshBufferAndShow:text before:before attempt:0];
+        return;
     } else if (cur != self.chunkBufferID) {
         // divergence (improvement): activate the chunk buffer instead of
         // upstream's silent early-return on tab-title mismatch
@@ -264,6 +268,25 @@ static std::string iniPath(void) {
             self.chunkBufferID)
             return;  // refuse to clobber a foreign buffer
     }
+    [self sendSci:SCI_SETTEXT w:0 l:(intptr_t)text.c_str()];
+    [self refreshPanel];
+}
+
+- (void)bindFreshBufferAndShow:(std::string)text
+                        before:(void *)before
+                       attempt:(int)attempt {
+    void *now = (void *)[self sendNpp:NPPM_GETCURRENTBUFFERID w:0 l:0];
+    if (now == before) {
+        if (attempt >= 20) return;  // give up quietly after ~1s
+        dispatch_after(
+            dispatch_time(DISPATCH_TIME_NOW, (int64_t)(50 * NSEC_PER_MSEC)),
+            dispatch_get_main_queue(), ^{
+              [self bindFreshBufferAndShow:text before:before
+                                   attempt:attempt + 1];
+            });
+        return;
+    }
+    self.chunkBufferID = now;
     [self sendSci:SCI_SETTEXT w:0 l:(intptr_t)text.c_str()];
     [self refreshPanel];
 }
@@ -560,6 +583,22 @@ NPP_EXPORT int hfTestCommand(int index) {
 NPP_EXPORT int hfTestChunksToFolder(const char *dir) {
     if (!g_controller || !dir) return -1;
     return [g_controller chunksToFolderAt:[NSString stringWithUTF8String:dir]];
+}
+
+NPP_EXPORT int hfTestChunkInfo(int index, long long *start, long long *end) {
+    if (!g_controller) return 0;
+    auto chunker = g_controller.chunker;
+    if (!chunker || index < 0 || index >= (int)chunker->chunks.size())
+        return 0;
+    if (start) *start = chunker->chunks[(size_t)index].start;
+    if (end) *end = chunker->chunks[(size_t)index].end;
+    return 1;
+}
+
+NPP_EXPORT int hfTestReloadSettings(void) {
+    if (!g_controller) return 0;
+    g_settings.load(iniPath());
+    return 1;
 }
 
 NPP_EXPORT int hfTestState(char *out, int cap) {
